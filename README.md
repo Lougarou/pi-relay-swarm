@@ -13,6 +13,12 @@ Mean running-best normalized distance across all 64 confirmation trials (seeds 4
 ## Install
 
 ```bash
+pi install npm:pi-relay-swarm
+```
+
+From source:
+
+```bash
 git clone https://github.com/Lougarou/pi-relay-swarm.git
 cd pi-relay-swarm
 pi install "$PWD"
