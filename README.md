@@ -1,6 +1,8 @@
 # Pi Relay Swarm
 
-Independent artifact-only relay orchestration for Pi. The core has no kcap dependency. Worker legs receive no kcap extensions, MCP tools, configuration, or `KCAP_*` environment variables.
+Pi Relay Swarm runs short-lived Pi workers as **relays**. Each relay starts from a clean workspace containing only an explicit allowlist of artifacts, makes a bounded attempt, and hands back only those artifacts. The orchestrator independently verifies the result with an evaluator before accepting the next checkpoint. Worker-only files, transcripts, and policy do not cross the relay boundary.
+
+In **swarm** mode, several relays run in parallel under one shared leg budget and can continue from the best verified checkpoint. Checkpoints are shared across workers, while each leg still gets a fresh process, session, and workspace. The extension provides the orchestration, resource admission, serial and swarm runners, review and recording hooks, and Pi slash commands for running these campaigns.
 
 ## Swarm versus solo at a glance
 
