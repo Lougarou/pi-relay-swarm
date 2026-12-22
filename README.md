@@ -6,7 +6,7 @@ Independent artifact-only relay orchestration for Pi. The core has no kcap depen
 
 ![Animated comparison of mean normalized distance for solo relay and three-worker shared-checkpoint swarm over 24 evaluations, across all 64 confirmation trials](docs/assets/swarm-vs-solo.gif)
 
-The animation plots the **mean running-best normalized distance** (lower is better) against evaluation cost for all 64 fresh confirmation trials. It is not a cherry-picked run: both lines are averages over seeds 40000–40063. Target success tied, and swarm won the frozen aggregate rule only by a narrow AUC edge while paired trials were mixed; the clear positive result was swarm versus the independent fleet. See [Swarm versus solo confirmation](#swarm-versus-solo-confirmation).
+The animation plots the **mean running-best normalized distance** (lower is better) against evaluation cost for all 64 fresh confirmation trials. It is not a cherry-picked run: both lines are averages over seeds 40000–40063. The chart begins at evaluation 2 and uses a zoomed 0–0.45 y-axis so the late separation is visible; the omitted points at costs 0 and 1 are identical for both modes (1.000), and cost 2 starts both at 0.420. The footer shows the signed lead, defined as solo minus swarm, so positive values favor swarm. Target success tied, and swarm won the frozen aggregate rule only by a narrow AUC edge while paired trials were mixed; the clear positive result was swarm versus the independent fleet. See [Swarm versus solo confirmation](#swarm-versus-solo-confirmation).
 
 ## Install
 

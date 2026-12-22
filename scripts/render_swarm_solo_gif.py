@@ -27,6 +27,9 @@ PLOT_RIGHT = 600
 PLOT_TOP = 80
 PLOT_BOTTOM = 330
 BUDGET = 24
+START_COST = 2
+PLOT_Y_MIN = 0.0
+PLOT_Y_MAX = 0.45
 MODES = {
     "solo-relay": {"label": "Solo", "color": "#2563eb"},
     "swarm-relay": {"label": "Swarm", "color": "#ea580c"},
@@ -97,12 +100,13 @@ def extract(raw_path: Path) -> dict:
 
 
 def x_for(cost: int) -> float:
-    return PLOT_LEFT + (cost / BUDGET) * (PLOT_RIGHT - PLOT_LEFT)
+    return PLOT_LEFT + ((cost - START_COST) / (BUDGET - START_COST)) * (PLOT_RIGHT - PLOT_LEFT)
 
 
 def y_for(value: float) -> float:
-    clamped = max(0.0, min(1.0, value))
-    return PLOT_BOTTOM - clamped * (PLOT_BOTTOM - PLOT_TOP)
+    clamped = max(PLOT_Y_MIN, min(PLOT_Y_MAX, value))
+    fraction = (clamped - PLOT_Y_MIN) / (PLOT_Y_MAX - PLOT_Y_MIN)
+    return PLOT_BOTTOM - fraction * (PLOT_BOTTOM - PLOT_TOP)
 
 
 def add_text(command: list[str], x: int, y: int, text: str, size: int, color: str) -> None:
@@ -126,22 +130,32 @@ def add_primitive(command: list[str], primitive: str, stroke: str, fill: str, wi
 
 def render_frame(data: dict, cost: int, destination: Path) -> None:
     command = ["magick", "-size", f"{WIDTH}x{HEIGHT}", "xc:white"]
-    add_text(command, 28, 32, "Swarm vs solo relay - mean progress", 21, "#172033")
+    solo = data["modes"]["solo-relay"]
+    swarm = data["modes"]["swarm-relay"]
+    add_text(command, 28, 32, "Swarm vs solo relay - mean progress (zoomed)", 20, "#172033")
     add_text(
         command,
         28,
         55,
-        f"{data['trials']} fresh trials | lower normalized distance is better",
-        12,
+        f"{data['trials']} fresh trials | lower is better | evaluations 2-24 | y-axis 0-0.45",
+        11,
+        "#526078",
+    )
+    add_text(
+        command,
+        430,
+        55,
+        f"AUC solo {solo['meanNormalizedAuc']:.3f} | swarm {swarm['meanNormalizedAuc']:.3f}",
+        10,
         "#526078",
     )
 
     grid = []
-    for tick in (0, 0.25, 0.5, 0.75, 1.0):
+    for tick in (0.0, 0.1, 0.2, 0.3, 0.4):
         y = y_for(tick)
         grid.append(f"line {PLOT_LEFT},{y:.2f} {PLOT_RIGHT},{y:.2f}")
         add_text(command, 24, int(y + 4), f"{tick:.2f}", 10, "#64748b")
-    for tick in (0, 6, 12, 18, 24):
+    for tick in (START_COST, 6, 12, 18, 24):
         x = x_for(tick)
         grid.append(f"line {x:.2f},{PLOT_TOP} {x:.2f},{PLOT_BOTTOM}")
         add_text(command, int(x - 6), 352, str(tick), 10, "#64748b")
@@ -154,11 +168,12 @@ def render_frame(data: dict, cost: int, destination: Path) -> None:
         2,
     )
     add_text(command, 280, 378, "Evaluation cost", 12, "#526078")
+    add_text(command, 435, 378, "Lead = solo - swarm", 10, "#526078")
 
     for mode in ("solo-relay", "swarm-relay"):
         presentation = data["modes"][mode]
         curve = presentation["meanNormalizedDistance"]
-        points = [(x_for(index), y_for(curve[index])) for index in range(cost + 1)]
+        points = [(x_for(index), y_for(curve[index])) for index in range(START_COST, cost + 1)]
         color = presentation["color"]
         if len(points) > 1:
             polyline = " ".join(f"{x:.2f},{y:.2f}" for x, y in points)
@@ -169,19 +184,13 @@ def render_frame(data: dict, cost: int, destination: Path) -> None:
         else:
             add_primitive(command, f"circle {x:.2f},{y:.2f} {x + 6:.2f},{y:.2f}", "none", color, 1)
 
-    add_text(command, 70, 400, f"Cost {cost}/{BUDGET}", 12, "#172033")
-    solo = data["modes"]["solo-relay"]
-    swarm = data["modes"]["swarm-relay"]
-    add_text(command, 190, 400, f"Solo {solo['meanNormalizedDistance'][cost]:.3f}", 12, solo["color"])
-    add_text(command, 320, 400, f"Swarm {swarm['meanNormalizedDistance'][cost]:.3f}", 12, swarm["color"])
-    add_text(
-        command,
-        450,
-        400,
-        f"AUC {solo['meanNormalizedAuc']:.3f}/{swarm['meanNormalizedAuc']:.3f}",
-        11,
-        "#526078",
-    )
+    solo_curve = solo["meanNormalizedDistance"]
+    swarm_curve = swarm["meanNormalizedDistance"]
+    lead = solo_curve[cost] - swarm_curve[cost]
+    add_text(command, 64, 400, f"Cost {cost}/{BUDGET}", 12, "#172033")
+    add_text(command, 165, 400, f"Solo {solo_curve[cost]:.3f}", 12, solo["color"])
+    add_text(command, 285, 400, f"Swarm {swarm_curve[cost]:.3f}", 12, swarm["color"])
+    add_text(command, 400, 400, f"Lead {lead:+.3f}", 12, "#172033")
     command.append(str(destination))
     run(command)
 
@@ -191,7 +200,7 @@ def render_gif(data: dict, output: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="swarm-solo-gif-") as temporary:
         frame_dir = Path(temporary)
         frames = []
-        for cost in range(BUDGET + 1):
+        for cost in range(START_COST, BUDGET + 1):
             frame = frame_dir / f"frame-{cost:02d}.png"
             render_frame(data, cost, frame)
             frames.append((frame, 12))
