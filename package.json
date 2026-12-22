@@ -1,0 +1,57 @@
+{
+  "name": "pi-relay-swarm",
+  "version": "0.1.0",
+  "description": "Artifact-only relay and swarm orchestration for Pi",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lougarou/pi-relay-swarm.git"
+  },
+  "homepage": "https://github.com/Lougarou/pi-relay-swarm#readme",
+  "type": "module",
+  "main": "./src/api.ts",
+  "types": "./src/api.ts",
+  "exports": {
+    ".": "./src/api.ts",
+    "./swarm": "./src/swarm-orchestrator.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src/",
+    "examples/relay.config.example.json",
+    "README.md",
+    "EXTENSION.md",
+    "LICENSE",
+    "docs/assets/"
+  ],
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "relay",
+    "swarm"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "demo": "node examples/fake-leg-demo.ts",
+    "smoke": "node examples/pi-load-smoke.ts",
+    "smoke:install": "node examples/pi-install-smoke.ts",
+    "smoke:swarm": "node examples/pi-swarm-smoke.ts",
+    "experiment": "node examples/search-swarm-experiment.ts",
+    "experiment:progress": "node examples/progress-experiment.ts",
+    "experiment:repeats": "node examples/analyze-progress-repeats.ts",
+    "experiment:swarm-solo": "node examples/swarm-solo-experiment.ts",
+    "check": "node --check src/index.ts"
+  },
+  "pi": {
+    "extensions": [
+      "./src/index.ts",
+      "./src/leg-limits.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "objective": "Minimize the evaluator score while preserving correctness",
+  "sourceWorkspace": "/absolute/path/to/source",
+  "runDirectory": "/absolute/path/to/relay-runs",
+  "artifactPaths": [
+    "src/main.ts"
+  ],
+  "evaluator": {
+    "command": "/absolute/path/to/evaluator",
+    "args": [],
+    "timeoutMs": 60000,
+    "lowerIsBetter": true
+  },
+  "targetScore": 900,
+  "maxParallelLegs": 1,
+  "maxTotalLegs": 8,
+  "legTimeoutMs": 300000,
+  "resourceMode": "manual",
+  "perLegReserve": {
+    "cpuCores": 1,
+    "memoryBytes": 2147483648,
+    "diskBytes": 5368709120
+  },
+  "hostHeadroom": {
+    "cpuCores": 2,
+    "memoryBytes": 4294967296,
+    "diskBytes": 10737418240
+  },
+  "environmentAllowlist": [
+    "OPENROUTER_API_KEY"
+  ],
+  "reviewer": "deterministic",
+  "recorder": "null",
+  "pi": {
+    "cliPath": "pi",
+    "tools": ["read", "bash", "edit", "write", "grep", "find", "ls"],
+    "extensionPaths": [],
+    "maxTurns": 20,
+    "maxCostUsd": 1
+  }
+}
