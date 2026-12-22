@@ -15,6 +15,7 @@ import type {
   LegRunner,
   LegSessionInfo,
   RelayConfig,
+  Usage,
 } from "../src/types.ts";
 import { unusedSampler } from "./fakes.ts";
 import { tempDir, validConfig } from "./helpers.ts";
@@ -38,9 +39,11 @@ class ConcurrentRunner implements LegRunner {
   maxActive = 0;
   private readonly calls = new Map<string, number>();
   private readonly behavior: (workerId: string) => Behavior;
+  private readonly usage: Usage | undefined;
 
-  constructor(behavior: (workerId: string) => Behavior) {
+  constructor(behavior: (workerId: string) => Behavior, usage?: Usage) {
     this.behavior = behavior;
+    this.usage = usage;
   }
 
   async run(request: LegRequest): Promise<LegResult> {
@@ -65,7 +68,7 @@ class ConcurrentRunner implements LegRunner {
       const current = Number(await fs.readFile(valuePath, "utf8"));
       await fs.writeFile(valuePath, `${behavior.value(current, call)}\n`);
       await fs.writeFile(workerFile, "worker only\n");
-      return { status: "completed", session, output: "done" };
+      return { status: "completed", session, output: "done", usage: this.usage };
     } finally {
       this.active -= 1;
     }
@@ -114,6 +117,29 @@ test("three workers run concurrently under one global leg budget", async (t) => 
   const manifest = await new ManifestStore(summary.runDirectory).read();
   assert.equal(manifest.legs.length, 12);
   assert.deepEqual(Object.keys(manifest.workerCandidates ?? {}).sort(), ["worker-1", "worker-2", "worker-3"]);
+});
+
+test("swarm summary and manifest retain aggregate model usage", async (t) => {
+  const usage: Usage = {
+    input: 50,
+    output: 10,
+    cacheRead: 5,
+    cacheWrite: 2,
+    totalTokens: 67,
+    costUsd: 0.002,
+  };
+  const runner = new ConcurrentRunner(() => ({
+    value: (current) => current - 1,
+    delayMs: () => 5,
+  }), usage);
+  const { orchestrator } = await setup(t, runner, 3);
+  const summary = await orchestrator.run();
+  assert.equal(summary.legs, 3);
+  assert.equal(summary.usage?.input, 150);
+  assert.equal(summary.usage?.totalTokens, 201);
+  assert.ok(Math.abs((summary.usage?.costUsd ?? 0) - 0.006) < 1e-12);
+  const manifest = await new ManifestStore(summary.runDirectory).read();
+  assert.ok(manifest.legs.every((leg) => leg.usage?.totalTokens === 67));
 });
 
 test("a stalled worker relays from another worker's newer verified best", async (t) => {

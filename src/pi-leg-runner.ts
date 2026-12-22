@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import nodeProcess from "node:process";
+import { addUsage, emptyUsage, normalizeUsage } from "./usage.ts";
 import type {
   LegRequest,
   LegResult,
@@ -14,6 +15,7 @@ interface AssistantMessageLike {
   role?: string;
   stopReason?: string;
   errorMessage?: string;
+  usage?: unknown;
   content?: Array<{ type?: string; text?: string }>;
 }
 
@@ -110,7 +112,8 @@ export class PiJsonLegRunner implements LegRunner {
   }
 
   async run(request: LegRequest, signal?: AbortSignal): Promise<LegResult> {
-    if (signal?.aborted) return { status: "aborted", output: "" };
+    const usage = emptyUsage();
+    if (signal?.aborted) return { status: "aborted", output: "", usage };
     await fs.mkdir(request.sessionDirectory, { recursive: true });
 
     const resumeSession = request.preservedWorkspace
@@ -120,6 +123,7 @@ export class PiJsonLegRunner implements LegRunner {
       return {
         status: "failed",
         output: "",
+        usage,
         error: "Continuous leg has no existing Pi session to resume",
       };
     }
@@ -193,6 +197,7 @@ export class PiJsonLegRunner implements LegRunner {
         };
         if (event.type === "message_end" && event.message?.role === "assistant") {
           lastAssistant = event.message;
+          addUsage(usage, normalizeUsage(event.message.usage));
         } else if (event.type === "agent_settled") {
           settledAborted = event.aborted === true;
         } else if (event.type === "entry_appended" && event.entry?.customType === "relay-limit") {
@@ -263,15 +268,16 @@ export class PiJsonLegRunner implements LegRunner {
       status: "failed",
       session,
       output,
+      usage,
       error: `${message}${stderr.trim() ? `: ${stderr.trim()}` : ""}`,
     });
 
     if (timedOut) return failure(`Leg timed out after ${request.timeoutMs}ms`);
     if (signal?.aborted) {
-      return { status: "aborted", session, output, error: "Leg aborted" };
+      return { status: "aborted", session, output, usage, error: "Leg aborted" };
     }
     if ((settledAborted || stopReason === "aborted") && !limitReason) {
-      return { status: "aborted", session, output, error: "Leg aborted" };
+      return { status: "aborted", session, output, usage, error: "Leg aborted" };
     }
     if (readyError) return failure(`Session setup failed: ${errorMessage(readyError)}`);
     if (spawnError) return failure(`Could not start Pi: ${spawnError.message}`);
@@ -279,6 +285,6 @@ export class PiJsonLegRunner implements LegRunner {
     if (stopReason === "length") return failure("Pi reached its output token limit");
     if (exitCode !== 0) return failure(`Pi exited with code ${exitCode ?? "unknown"} (${exitSignal ?? "no signal"})`);
     if (!lastAssistant) return failure("Pi produced no assistant message");
-    return { status: "completed", session, output };
+    return { status: "completed", session, output, usage };
   }
 }

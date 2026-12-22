@@ -67,6 +67,15 @@ export interface LegSessionInfo {
   sessionFile: string;
 }
 
+export interface Usage {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  totalTokens: number;
+  costUsd: number;
+}
+
 export interface LegRequest {
   runId: string;
   legId: string;
@@ -88,6 +97,7 @@ export interface LegResult {
   status: Exclude<LegStatus, "running">;
   session?: LegSessionInfo;
   output: string;
+  usage?: Usage;
   error?: string;
 }
 
@@ -116,6 +126,7 @@ export interface LegRecord {
   scoreBefore?: number;
   scoreAfter?: number;
   session?: LegSessionInfo;
+  usage?: Usage;
   review?: ReviewDecision;
   error?: string;
   startedAt: string;
@@ -181,6 +192,7 @@ export interface RelayRunSummary {
   swarmSize?: number;
   bestScore?: number;
   bestCandidateId?: string;
+  usage?: Usage;
   warnings: string[];
   stopReason?: string;
 }

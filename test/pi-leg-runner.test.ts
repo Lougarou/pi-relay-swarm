@@ -156,6 +156,55 @@ test("continuous runner resumes the same session file in a new process", async (
   assert.equal(lines.length, 3);
 });
 
+test("JSON leg runner aggregates assistant token usage and cost", async (t) => {
+  const root = await tempDir(t);
+  const cliPath = path.join(root, "usage-pi.mjs");
+  await fs.writeFile(cliPath, `#!/usr/bin/env node
+    import fs from "node:fs";
+    import path from "node:path";
+    const args = process.argv.slice(2);
+    const sessionDir = args[args.indexOf("--session-dir") + 1];
+    const sessionId = args[args.indexOf("--session-id") + 1];
+    const header = { type: "session", version: 3, id: sessionId, cwd: process.cwd() };
+    const sessionFile = path.join(sessionDir, sessionId + ".jsonl");
+    fs.writeFileSync(sessionFile, JSON.stringify(header) + "\\n");
+    process.stdout.write(JSON.stringify(header) + "\\n");
+    const first = {
+      role: "assistant",
+      stopReason: "end",
+      content: [{ type: "text", text: "first" }],
+      usage: {
+        input: 100, output: 20, cacheRead: 10, cacheWrite: 5, totalTokens: 135,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.0033 },
+      },
+    };
+    const second = {
+      role: "assistant",
+      stopReason: "end",
+      content: [{ type: "text", text: "usage done" }],
+      usage: {
+        input: 150, output: 30, cacheRead: 20, cacheWrite: 0, totalTokens: 200,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.0042 },
+      },
+    };
+    for (const message of [first, second]) {
+      fs.appendFileSync(sessionFile, JSON.stringify({ type: "message", message }) + "\\n");
+      process.stdout.write(JSON.stringify({ type: "message_end", message }) + "\\n");
+    }
+    process.stdout.write(JSON.stringify({ type: "agent_settled", aborted: false }) + "\\n");
+  `);
+  await fs.chmod(cliPath, 0o755);
+  const { config, request: legRequest } = request(root, cliPath);
+  const result = await new PiJsonLegRunner(config).run(legRequest);
+  assert.equal(result.status, "completed", result.error);
+  assert.equal(result.usage?.input, 250);
+  assert.equal(result.usage?.output, 50);
+  assert.equal(result.usage?.cacheRead, 30);
+  assert.equal(result.usage?.cacheWrite, 5);
+  assert.equal(result.usage?.totalTokens, 335);
+  assert.ok(Math.abs((result.usage?.costUsd ?? 0) - 0.0075) < 1e-12);
+});
+
 test("JSON leg runner enforces wall-clock timeouts", async (t) => {
   const root = await tempDir(t);
   const cliPath = path.join(root, "slow-pi.mjs");

@@ -47,6 +47,7 @@ Copy `examples/relay.config.example.json` and edit its paths, objective, artifac
 ## Behavior and limits
 
 - Only allowlisted artifacts cross a relay boundary; checkpoints and run state live outside the worker workspace. The evaluator is run independently after each leg.
+- Pi leg records and run summaries include aggregate `usage` fields (`input`, `output`, `cacheRead`, `cacheWrite`, `totalTokens`, `costUsd`) when real Pi workers report model usage.
 - `maxParallelLegs` is a hard admission ceiling; `maxTotalLegs` is global across a swarm. `resourceMode: "auto"` uses approximate CPU, memory, and disk reserves, not cgroup enforcement.
 - `reviewer: "deterministic"` uses score progress only; `reviewer: "model"` makes a fresh structured model call without the leg transcript or tools.
 - Continuous mode resumes an existing workspace and session; relay mode starts a new bounded leg from a verified checkpoint. Each Pi session owns its own orchestrator and resource scheduler.
@@ -73,6 +74,17 @@ kcap is not required; `recorder: "null"` is the default. With `recorder: "kcap"`
 `SWARM_SOLO_EXPERIMENT.md` preregisters 64 fresh trials; `SWARM_SOLO_RESULTS.md` has the full results. Target success tied at 73.4%. Swarm's mean normalized AUC was 0.2448 vs. 0.2459 for solo—technically favored by the frozen aggregate rule, but practically mixed—and 0.2448 vs. 0.3207 for the independent fleet, with swarm winning all 64 paired AUC comparisons.
 
 This is a pilot-selected synthetic result, not evidence of universal swarm superiority, wall-clock speedup, or LLM reasoning quality. Reproduce with `node examples/swarm-solo-experiment.ts`; regenerate the GIF with `python3 scripts/render_swarm_solo_gif.py` (requires ImageMagick).
+
+### Model-backed token usage check
+
+A small 8-trial model-backed check (`openrouter/deepseek/deepseek-v4.1-flash-1214`, simple two-variable edit task, 3-leg budget, 5 turns/leg, $0.02/leg cap) solved 8/8 in both modes:
+
+| Mode | Mean legs/trial | Mean tokens/trial | Mean cost/trial |
+|---|---:|---:|---:|
+| Solo relay | 1.0 | 8,295 | $0.00050 |
+| Swarm relay | 3.0 | 24,816 | $0.00140 |
+
+The swarm used about 3× the tokens and 2.8× the cost because all three workers launched on the first leg. This is a small usage check, not a general efficiency claim. Reproduce with `node examples/model-backed-usage-experiment.ts 8`.
 
 ## Credit
 

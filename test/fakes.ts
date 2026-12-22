@@ -1,15 +1,17 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { LegRequest, LegResult, LegRunner, LegSessionInfo } from "../src/types.ts";
+import type { LegRequest, LegResult, LegRunner, LegSessionInfo, Usage } from "../src/types.ts";
 
 export class FakeLegRunner implements LegRunner {
   readonly requests: LegRequest[] = [];
   readonly sawWorkerOnlyFile: boolean[] = [];
   readonly environmentKeys: string[][] = [];
   private readonly values: number[];
+  private readonly usage: Usage | undefined;
 
-  constructor(values: number[]) {
+  constructor(values: number[], usage?: Usage) {
     this.values = [...values];
+    this.usage = usage;
   }
 
   async run(request: LegRequest): Promise<LegResult> {
@@ -39,6 +41,7 @@ export class FakeLegRunner implements LegRunner {
       status: "completed",
       session,
       output: `fake leg wrote ${next}`,
+      usage: this.usage ? { ...this.usage } : undefined,
     };
   }
 }

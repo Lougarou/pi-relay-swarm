@@ -8,11 +8,16 @@ import { ManifestStore } from "../src/manifest.ts";
 import { RelayOrchestrator } from "../src/orchestrator.ts";
 import { MemoryRecorder } from "../src/recording/recorders.ts";
 import { DeterministicReviewer } from "../src/reviewer.ts";
-import type { RelayConfig } from "../src/types.ts";
+import type { RelayConfig, Usage } from "../src/types.ts";
 import { FakeLegRunner, unusedSampler } from "./fakes.ts";
 import { tempDir, validConfig } from "./helpers.ts";
 
-async function setup(t: test.TestContext, values: number[], overrides: Record<string, unknown> = {}) {
+async function setup(
+  t: test.TestContext,
+  values: number[],
+  overrides: Record<string, unknown> = {},
+  usage?: Usage,
+) {
   const root = await tempDir(t);
   const source = path.join(root, "source");
   await fs.mkdir(source, { recursive: true });
@@ -31,7 +36,7 @@ async function setup(t: test.TestContext, values: number[], overrides: Record<st
     lowerIsBetter: true,
   };
   const config = parseRelayConfig(raw, root);
-  const runner = new FakeLegRunner(values);
+  const runner = new FakeLegRunner(values, usage);
   const recorder = new MemoryRecorder();
   const orchestrator = new RelayOrchestrator(config, {
     legRunner: runner,
@@ -90,6 +95,30 @@ test("a baseline at the target needs no worker legs", async (t) => {
   assert.equal(summary.stopReason, "target-reached-before-legs");
   assert.equal(summary.legs, 0);
   assert.equal(runner.requests.length, 0);
+});
+
+test("run manifest records per-leg model usage and summary totals", async (t) => {
+  const usage: Usage = {
+    input: 100,
+    output: 20,
+    cacheRead: 10,
+    cacheWrite: 5,
+    totalTokens: 135,
+    costUsd: 0.003,
+  };
+  const { orchestrator } = await setup(t, [9, 8], {
+    targetScore: 1,
+    maxTotalLegs: 2,
+  }, usage);
+  const summary = await orchestrator.run();
+  assert.equal(summary.usage?.input, 200);
+  assert.equal(summary.usage?.output, 40);
+  assert.equal(summary.usage?.cacheRead, 20);
+  assert.equal(summary.usage?.cacheWrite, 10);
+  assert.equal(summary.usage?.totalTokens, 270);
+  assert.ok(Math.abs((summary.usage?.costUsd ?? 0) - 0.006) < 1e-12);
+  const manifest = await new ManifestStore(summary.runDirectory).read();
+  assert.deepEqual(manifest.legs.map((leg) => leg.usage), [usage, usage]);
 });
 
 test("reviewer stops are persisted", async (t) => {

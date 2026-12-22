@@ -5,6 +5,7 @@ import { scrubEnvironment } from "./environment.ts";
 import { hasReachedTarget, isImprovement } from "./evaluator.ts";
 import { createRunId, ManifestStore } from "./manifest.ts";
 import { ResourceScheduler } from "./resources/scheduler.ts";
+import { sumUsage } from "./usage.ts";
 import type {
   Candidate,
   LegRecord,
@@ -41,6 +42,7 @@ function summarize(manifest: RunManifest, runDirectory: string): RelayRunSummary
     legs: manifest.legs.length,
     bestScore: manifest.bestCandidate?.score,
     bestCandidateId: manifest.bestCandidate?.id,
+    usage: sumUsage(manifest.legs.map((leg) => leg.usage)),
     warnings: [...manifest.warnings],
     stopReason: manifest.stopReason,
   };
@@ -195,6 +197,7 @@ export class RelayOrchestrator {
           }, signal);
 
           record.session = result.session ?? record.session;
+          record.usage = result.usage;
           record.status = result.status;
           if (result.status !== "completed") {
             throw new Error(result.error ?? `Leg ended with status ${result.status}`);

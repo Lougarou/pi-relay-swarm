@@ -11,6 +11,7 @@ export { ModelReviewer } from "./model-reviewer.ts";
 export { NullRecorder, MemoryRecorder } from "./recording/recorders.ts";
 export { KcapRecorder } from "./recording/kcap.ts";
 export { EvaluationLog } from "./progress.ts";
+export { addUsage, emptyUsage, normalizeUsage, sumUsage } from "./usage.ts";
 export type { ProgressPoint } from "./progress.ts";
 export { PiJsonLegRunner, buildPiArguments } from "./pi-leg-runner.ts";
 export * from "./types.ts";
