@@ -1,7 +1,7 @@
 {
   "name": "pi-relay-swarm",
-  "version": "0.1.0",
-  "description": "Artifact-only relay and swarm orchestration for Pi",
+  "version": "0.1.1",
+  "description": "Pi Relay Swarm runs clean, short-lived Pi workers as relays. Each worker receives only allowlisted artifact files, verifies results with an evaluator, and can share the best verified checkpoint across a parallel swarm.",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
