@@ -1,6 +1,6 @@
 # Pi Relay Swarm
 
-Pi Relay Swarm runs short-lived Pi workers as **relays**. Each relay gets a clean workspace containing only an explicit artifact allowlist, makes a bounded attempt, and returns only those artifacts. An evaluator verifies the result before it becomes the next checkpoint; worker-only files, transcripts, and policy never cross the relay boundary.
+Pi Relay Swarm runs short-lived Pi workers as **relays**. An **artifact** is a file designated as part of the candidate solution, such as `src/main.ts` or a JSON result. Each relay gets a clean workspace containing only the configured artifact allowlist, makes a bounded attempt, and returns only those artifacts. An evaluator verifies the result before it becomes the next checkpoint; worker-only files, transcripts, and policy never cross the relay boundary.
 
 In **swarm** mode, several relays run in parallel under one shared leg budget and can continue from the best verified checkpoint. Each leg still gets a fresh process, session, and workspace.
 
