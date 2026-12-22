@@ -39,9 +39,6 @@
     "smoke": "node examples/pi-load-smoke.ts",
     "smoke:install": "node examples/pi-install-smoke.ts",
     "smoke:swarm": "node examples/pi-swarm-smoke.ts",
-    "experiment": "node examples/search-swarm-experiment.ts",
-    "experiment:progress": "node examples/progress-experiment.ts",
-    "experiment:repeats": "node examples/analyze-progress-repeats.ts",
     "experiment:swarm-solo": "node examples/swarm-solo-experiment.ts",
     "check": "node --check src/index.ts"
   },

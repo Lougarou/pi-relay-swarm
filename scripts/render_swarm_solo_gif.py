@@ -27,9 +27,9 @@ PLOT_RIGHT = 600
 PLOT_TOP = 80
 PLOT_BOTTOM = 330
 BUDGET = 24
-START_COST = 2
+START_COST = 8
 PLOT_Y_MIN = 0.0
-PLOT_Y_MAX = 0.45
+PLOT_Y_MAX = 0.25
 MODES = {
     "solo-relay": {"label": "Solo", "color": "#2563eb"},
     "swarm-relay": {"label": "Swarm", "color": "#ea580c"},
@@ -137,7 +137,7 @@ def render_frame(data: dict, cost: int, destination: Path) -> None:
         command,
         28,
         55,
-        f"{data['trials']} fresh trials | lower is better | evaluations 2-24 | y-axis 0-0.45",
+        f"{data['trials']} fresh trials | lower is better | evaluations {START_COST}-{BUDGET} | y-axis {PLOT_Y_MIN:.2f}-{PLOT_Y_MAX:.2f}",
         11,
         "#526078",
     )
@@ -151,14 +151,14 @@ def render_frame(data: dict, cost: int, destination: Path) -> None:
     )
 
     grid = []
-    for tick in (0.0, 0.1, 0.2, 0.3, 0.4):
+    for tick in (0.0, 0.05, 0.10, 0.15, 0.20, 0.25):
         y = y_for(tick)
         grid.append(f"line {PLOT_LEFT},{y:.2f} {PLOT_RIGHT},{y:.2f}")
-        add_text(command, 24, int(y + 4), f"{tick:.2f}", 10, "#64748b")
-    for tick in (START_COST, 6, 12, 18, 24):
+        add_text(command, 24, int(y + 4), f"{tick:.2f}", 12, "#64748b")
+    for tick in (START_COST, 12, 16, 20, 24):
         x = x_for(tick)
         grid.append(f"line {x:.2f},{PLOT_TOP} {x:.2f},{PLOT_BOTTOM}")
-        add_text(command, int(x - 6), 352, str(tick), 10, "#64748b")
+        add_text(command, int(x - 6), 352, str(tick), 11, "#64748b")
     add_primitive(command, " ".join(grid), "#e2e8f0", "none", 1)
     add_primitive(
         command,
@@ -177,7 +177,7 @@ def render_frame(data: dict, cost: int, destination: Path) -> None:
         color = presentation["color"]
         if len(points) > 1:
             polyline = " ".join(f"{x:.2f},{y:.2f}" for x, y in points)
-            add_primitive(command, f"polyline {polyline}", color, "none", 4 if mode == "swarm-relay" else 3)
+            add_primitive(command, f"polyline {polyline}", color, "none", 5 if mode == "swarm-relay" else 4)
         x, y = points[-1]
         if mode == "swarm-relay":
             add_primitive(command, f"rectangle {x - 5:.2f},{y - 5:.2f} {x + 5:.2f},{y + 5:.2f}", "none", color, 1)

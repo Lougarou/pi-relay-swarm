@@ -8,7 +8,7 @@ In **swarm** mode, several relays run in parallel under one shared leg budget an
 
 ![Animated comparison of mean normalized distance for solo relay and three-worker shared-checkpoint swarm over 24 evaluations, across all 64 confirmation trials](docs/assets/swarm-vs-solo.gif)
 
-The animation plots the **mean running-best normalized distance** (lower is better) against evaluation cost for all 64 fresh confirmation trials. It is not a cherry-picked run: both lines are averages over seeds 40000–40063. The chart begins at evaluation 2 and uses a zoomed 0–0.45 y-axis so the late separation is visible; the omitted points at costs 0 and 1 are identical for both modes (1.000), and cost 2 starts both at 0.420. The footer shows the signed lead, defined as solo minus swarm, so positive values favor swarm. Target success tied, and swarm won the frozen aggregate rule only by a narrow AUC edge while paired trials were mixed; the clear positive result was swarm versus the independent fleet. See [Swarm versus solo confirmation](#swarm-versus-solo-confirmation).
+The animation plots the **mean running-best normalized distance** (lower is better) against evaluation cost for all 64 fresh confirmation trials. It is not a cherry-picked run: both lines are averages over seeds 40000–40063. The chart focuses on the late phase: it begins at evaluation 8 and uses a zoomed 0–0.25 y-axis so the separation is visible. Evaluations 0 and 1 are identical at 1.000, and the complete series is in `docs/assets/swarm-solo-curves.json`. The footer shows the signed lead, defined as solo minus swarm, so positive values favor swarm. Target success tied, and swarm won the frozen aggregate rule only by a narrow AUC edge while paired trials were mixed; the clear positive result was swarm versus the independent fleet. See [Swarm versus solo confirmation](#swarm-versus-solo-confirmation).
 
 ## Install
 
@@ -82,23 +82,6 @@ When configured with `recorder: "kcap"`, the host-side `KcapRecorder` makes fres
 - Continuous swarm mode currently requires `recorder: "null"` because kcap lifecycle handling for a session resumed across legs is not implemented.
 
 The core optimization loop does not call kcap; kcap is an optional, host-side recording and observability integration.
-
-## Three-worker search experiment
-
-```bash
-node examples/search-swarm-experiment.ts
-```
-
-`EXPERIMENT.md` preregisters the landscape, controls, budget, and decision criteria. `EXPERIMENT_RESULTS.md` records the outcome: solo and swarm both succeeded in 24/24 trials, but solo had lower median evaluation cost (2 vs. 4). Sharing helped relative to the independent fleet (4 vs. 6), but the landscape was too easy to exercise multi-relay lock-in or long-horizon scaling.
-
-## Distance-to-goal experiment
-
-```bash
-node examples/progress-experiment.ts
-node examples/analyze-progress-repeats.ts
-```
-
-`PROGRESS_EXPERIMENT.md` preregisters six continuous/relay controls and distance-versus-cost metrics. `PROGRESS_REPEATS.md` summarizes three preserved repeats: relays reduced mean final distance and AUC in every repeat, but some paired trials favored continuous workers. Sharing improved AUC in 72/72 paired relay comparisons with zero losses. Exact medians varied with completion order; these are synthetic-worker results, not wall-clock or LLM-quality evidence.
 
 ## Swarm versus solo confirmation
 
