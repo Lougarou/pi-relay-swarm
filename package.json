@@ -20,7 +20,6 @@
     "src/",
     "examples/relay.config.example.json",
     "README.md",
-    "EXTENSION.md",
     "LICENSE",
     "docs/assets/"
   ],
