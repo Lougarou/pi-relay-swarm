@@ -38,11 +38,16 @@ pi --no-extensions --extension "$PWD/src/index.ts"
 - `/relay-swarm-run`: shared-checkpoint parallel relays; requires `maxParallelLegs >= 2`, with `maxTotalLegs` as one global budget.
 - `/relay-continuous-run`: preserves workspaces and resumes the same Pi session across legs; requires `maxParallelLegs >= 2` and `recorder: "null"`.
 
-Copy `examples/relay.config.example.json` and edit its paths, objective, artifact allowlist, and evaluator. An evaluator must exit zero and print a JSON object containing a finite numeric `score`, optionally after diagnostic lines:
+## Configure a run
 
-```json
-{"score": 912.5}
-```
+Copy `examples/relay.config.example.json` and adapt these settings:
+
+- **Measurable objective:** `objective` guides the worker, but `evaluator` is the source of truth. It must exit zero and print JSON with a finite numeric `score`, optionally after diagnostic lines, e.g. `{"score": 912.5}`. Set `lowerIsBetter` and an optional `targetScore`; runs stop early when the target is reached. A subjective goal without a deterministic evaluator is not usable.
+- **Artifacts:** `artifactPaths` lists only the candidate-solution files that may cross relay boundaries, such as `["src/main.ts"]`. Keep helper scripts, logs, and worker state out. `sourceWorkspace` and `runDirectory` must not overlap.
+- **Budgets:** start small: serial `maxParallelLegs: 1`, a few `maxTotalLegs`, and a short `legTimeoutMs`. `maxTotalLegs` is the global leg budget, not per worker. Scale up after checking verified scores, `usage`, and run manifests.
+- **Worker limits:** set `pi.maxTurns` and optional `pi.maxCostUsd`; restrict `pi.tools` to what the task needs (include `bash` if the worker must run the evaluator). `reviewer: "deterministic"` is cheapest; `"model"` adds a separate model call. `recorder: "null"` is the default.
+- **Resources:** `resourceMode: "manual"` skips host sampling and admits up to `maxParallelLegs`. With `"auto"`, set positive `perLegReserve` values for CPU, memory, and disk plus `hostHeadroom`; `resourcePollIntervalMs` controls polling. This is approximate admission control, not a hard CPU/RAM/disk quota—use cgroups or containers for enforcement.
+- **Environment:** list only required variables in `environmentAllowlist`; `KCAP_*` is always stripped. Give workers the fewest tools and credentials the job needs.
 
 ## Behavior and limits
 
