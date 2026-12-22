@@ -84,11 +84,11 @@ A small 8-trial model-backed check (`openrouter/deepseek/deepseek-v4.1-flash-121
 | Solo relay | 1.0 | 8,295 | $0.00050 |
 | Swarm relay | 3.0 | 24,816 | $0.00140 |
 
-The swarm used about 3× the tokens and 2.8× the cost because all three workers launched on the first leg. This is a small usage check, not a general efficiency claim. Reproduce with `node examples/model-backed-usage-experiment.ts 8`.
+The swarm used about 3× the tokens and 2.8× the cost because all three workers launched on the first leg. This is a small easy-task check, not a general efficiency claim; Paradigm's scaling-laws article reports that on sufficiently hard targets swarms can reach a target with fewer tokens/cost than a solo relay. Reproduce with `node examples/model-backed-usage-experiment.ts 8`.
 
 ## Credit
 
-This project credits Paradigm's [Swarm Scaling Laws](https://www.paradigm.xyz/writing/swarm-scaling-laws), which analyzes solos, fleets, swarms, and relays; the article credits Alana Goyal with the term “relay.” Our synthetic experiment is not a replication of that research, and this project is not affiliated with or endorsed by Paradigm.
+This project credits Paradigm's [Swarm Scaling Laws](https://www.paradigm.xyz/writing/swarm-scaling-laws), which analyzes solos, fleets, swarms, and relays. The article reports that on sufficiently hard targets a swarm can scale superlinearly and reach a target faster with lower total cost/tokens than a long-running solo relay, while easier targets can favor serial execution. The article credits Alana Goyal with the term “relay.” Our synthetic experiment is not a replication of that research, and this project is not affiliated with or endorsed by Paradigm.
 
 The public programmatic API is in `src/api.ts`.
 
