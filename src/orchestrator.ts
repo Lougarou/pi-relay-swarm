@@ -48,10 +48,30 @@ function summarize(manifest: RunManifest, runDirectory: string): RelayRunSummary
   };
 }
 
-export function buildLegPrompt(config: RelayConfig, candidate: Candidate, legNumber: number): string {
+export interface LegPromptContext {
+  workerId?: string;
+  variantName?: string;
+  variantInstructions?: string;
+}
+
+export function buildLegPrompt(
+  config: RelayConfig,
+  candidate: Candidate,
+  legNumber: number,
+  context: LegPromptContext = {},
+): string {
+  const roleLines = context.variantName
+    ? [
+        `Worker variant: ${context.variantName}`,
+        `Worker focus: ${context.variantInstructions ?? ""}`,
+        "",
+      ]
+    : [];
   return [
     `You are leg ${legNumber} of a bounded relay optimization run.`,
+    context.workerId ? `Worker: ${context.workerId}` : "",
     "",
+    ...roleLines,
     `Objective: ${config.objective}`,
     `Inherited verified score: ${candidate.score ?? "unknown"}`,
     `Target score: ${config.targetScore ?? "none"}`,

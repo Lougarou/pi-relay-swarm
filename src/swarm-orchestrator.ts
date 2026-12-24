@@ -140,18 +140,30 @@ export class SwarmOrchestrator {
         return true;
       };
 
-      const runWorker = async (workerId: string) => {
+      const runWorker = async (workerId: string, workerIndex: number) => {
         let current = initial;
         let loadedCandidateId = initial.id;
         let legNumber = 0;
+        const variants = this.config.workerVariants;
+        const variant = variants.length > 0 ? variants[workerIndex % variants.length] : undefined;
         const persistentWorkspace = path.join(runDirectory, "workspaces", workerId);
         const persistentSessionDirectory = path.join(runDirectory, "sessions", workerId);
         while (!outcome && tryStartLeg()) {
           legNumber += 1;
+          if (this.shareBest && this.config.shareBestPolicy === "always" && best.id !== current.id) {
+            if (current.score === undefined || (best.score !== undefined && isImprovement(
+              best.score,
+              current.score,
+              this.config.evaluator.lowerIsBetter,
+            ))) {
+              current = best;
+            }
+          }
           const legId = this.createId();
           const record: LegRecord = {
             legId,
             workerId,
+            workerVariant: variant?.name,
             status: "running",
             candidateId: current.id,
             scoreBefore: current.score,
@@ -191,7 +203,11 @@ export class SwarmOrchestrator {
               candidate: current,
               workspace,
               sessionDirectory,
-              prompt: buildLegPrompt(this.config, current, legNumber),
+              prompt: buildLegPrompt(this.config, current, legNumber, {
+                workerId,
+                variantName: variant?.name,
+                variantInstructions: variant?.instructions,
+              }),
               timeoutMs: this.config.legTimeoutMs,
               environment: scrubEnvironment(process.env, this.config.environmentAllowlist),
               onSessionReady: async (session) => {
@@ -277,7 +293,7 @@ export class SwarmOrchestrator {
       };
 
       await Promise.all(Array.from({ length: workerCount }, (_, index) =>
-        runWorker(`worker-${index + 1}`),
+        runWorker(`worker-${index + 1}`, index),
       ));
       return finish(outcome?.status ?? "completed", outcome?.reason ?? "max-total-legs");
     } catch (error) {

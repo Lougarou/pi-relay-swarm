@@ -1,7 +1,7 @@
 import path from "node:path";
 import { validateEnvironmentAllowlist } from "./environment.ts";
 import { normalizeArtifactPath, pathsOverlap } from "./path-utils.ts";
-import type { RelayConfig, ResourceReserve } from "./types.ts";
+import type { RelayConfig, ResourceReserve, ScoreAggregate, WorkerVariant } from "./types.ts";
 
 function object(value: unknown, name: string): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -46,6 +46,20 @@ function strings(value: unknown, name: string, fallback: string[] = []): string[
   }
   return [...new Set(result)] as string[];
 }
+
+function workerVariants(value: unknown): WorkerVariant[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error("workerVariants must be an array");
+  return value.map((item, index) => {
+    const raw = object(item, `workerVariants[${index}]`);
+    return {
+      name: string(raw.name, `workerVariants[${index}].name`),
+      instructions: string(raw.instructions, `workerVariants[${index}].instructions`),
+    };
+  });
+}
+
+const SCORE_AGGREGATES: readonly ScoreAggregate[] = ["median", "mean", "min", "max"];
 
 function reserve(value: unknown, name: string): ResourceReserve {
   const raw = value === undefined ? {} : object(value, name);
@@ -113,6 +127,16 @@ export function parseRelayConfig(input: unknown, baseDirectory = process.cwd()):
     throw new Error("kcap extensions cannot be loaded inside relay legs");
   }
 
+  const evaluatorRepeat = integer(evaluatorRaw.repeat, "evaluator.repeat", 1);
+  const evaluatorAggregate = evaluatorRaw.aggregate ?? "median";
+  if (typeof evaluatorAggregate !== "string" || !SCORE_AGGREGATES.includes(evaluatorAggregate as ScoreAggregate)) {
+    throw new Error(`evaluator.aggregate must be one of ${SCORE_AGGREGATES.join(", ")}`);
+  }
+  const shareBestPolicy = raw.shareBestPolicy ?? "relay";
+  if (shareBestPolicy !== "relay" && shareBestPolicy !== "always") {
+    throw new Error("shareBestPolicy must be 'relay' or 'always'");
+  }
+
   const targetScore = raw.targetScore === undefined
     ? undefined
     : number(raw.targetScore, "targetScore");
@@ -133,7 +157,11 @@ export function parseRelayConfig(input: unknown, baseDirectory = process.cwd()):
       args: strings(evaluatorRaw.args, "evaluator.args"),
       timeoutMs: integer(evaluatorRaw.timeoutMs, "evaluator.timeoutMs", 60_000),
       lowerIsBetter: boolean(evaluatorRaw.lowerIsBetter, "evaluator.lowerIsBetter", true),
+      repeat: evaluatorRepeat,
+      aggregate: evaluatorAggregate as ScoreAggregate,
     },
+    workerVariants: workerVariants(raw.workerVariants),
+    shareBestPolicy,
     targetScore,
     maxParallelLegs: integer(raw.maxParallelLegs, "maxParallelLegs", 1),
     maxTotalLegs: integer(raw.maxTotalLegs, "maxTotalLegs", 8),

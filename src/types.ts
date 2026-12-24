@@ -9,11 +9,20 @@ export interface ResourceReserve {
   diskBytes: number;
 }
 
+export type ScoreAggregate = "median" | "mean" | "min" | "max";
+
 export interface EvaluatorConfig {
   command: string;
   args: string[];
   timeoutMs: number;
   lowerIsBetter: boolean;
+  repeat: number;
+  aggregate: ScoreAggregate;
+}
+
+export interface WorkerVariant {
+  name: string;
+  instructions: string;
 }
 
 export interface PiLegConfig {
@@ -32,6 +41,8 @@ export interface RelayConfig {
   runDirectory: string;
   artifactPaths: string[];
   evaluator: EvaluatorConfig;
+  workerVariants: WorkerVariant[];
+  shareBestPolicy: "relay" | "always";
   targetScore?: number;
   maxParallelLegs: number;
   maxTotalLegs: number;
@@ -110,6 +121,7 @@ export interface Evaluation {
   stdout: string;
   stderr: string;
   durationMs: number;
+  scores?: number[];
 }
 
 export interface Evaluator {
@@ -119,6 +131,7 @@ export interface Evaluator {
 export interface LegRecord {
   legId: string;
   workerId?: string;
+  workerVariant?: string;
   status: LegStatus;
   candidateId: string;
   workspace?: string;

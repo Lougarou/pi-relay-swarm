@@ -56,3 +56,43 @@ test("config rejects non-positive leg cost limits", async (t) => {
   raw.pi = { maxCostUsd: 0 };
   assert.throws(() => parseRelayConfig(raw, root), /maxCostUsd must be positive/);
 });
+
+test("config parses evaluator repeats and worker specialization", async (t) => {
+  const root = await tempDir(t);
+  const raw = validConfig(root);
+  raw.evaluator = {
+    ...(raw.evaluator as Record<string, unknown>),
+    repeat: 3,
+    aggregate: "median",
+  };
+  raw.workerVariants = [
+    { name: "cold-cache", instructions: "Focus on cold-cache startup cost." },
+    { name: "server-startup", instructions: "Focus on server readiness latency." },
+  ];
+  raw.shareBestPolicy = "always";
+  const config = parseRelayConfig(raw, root);
+  assert.equal(config.evaluator.repeat, 3);
+  assert.equal(config.evaluator.aggregate, "median");
+  assert.equal(config.workerVariants.length, 2);
+  assert.equal(config.workerVariants[0].name, "cold-cache");
+  assert.equal(config.shareBestPolicy, "always");
+});
+
+test("config rejects invalid evaluator aggregation and worker variants", async (t) => {
+  const root = await tempDir(t);
+  const badRepeat = validConfig(root);
+  badRepeat.evaluator = { ...(badRepeat.evaluator as Record<string, unknown>), repeat: 0 };
+  assert.throws(() => parseRelayConfig(badRepeat, root), /repeat must be an integer >= 1/);
+
+  const badAggregate = validConfig(root);
+  badAggregate.evaluator = { ...(badAggregate.evaluator as Record<string, unknown>), aggregate: "p95" };
+  assert.throws(() => parseRelayConfig(badAggregate, root), /aggregate must be one of/);
+
+  const badPolicy = validConfig(root);
+  badPolicy.shareBestPolicy = "sometimes";
+  assert.throws(() => parseRelayConfig(badPolicy, root), /shareBestPolicy must be/);
+
+  const badVariant = validConfig(root);
+  badVariant.workerVariants = [{ name: "only-name" }];
+  assert.throws(() => parseRelayConfig(badVariant, root), /instructions must be a non-empty string/);
+});
