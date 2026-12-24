@@ -150,15 +150,6 @@ export class SwarmOrchestrator {
         const persistentSessionDirectory = path.join(runDirectory, "sessions", workerId);
         while (!outcome && tryStartLeg()) {
           legNumber += 1;
-          if (this.shareBest && this.config.shareBestPolicy === "always" && best.id !== current.id) {
-            if (current.score === undefined || (best.score !== undefined && isImprovement(
-              best.score,
-              current.score,
-              this.config.evaluator.lowerIsBetter,
-            ))) {
-              current = best;
-            }
-          }
           const legId = this.createId();
           const record: LegRecord = {
             legId,
@@ -178,6 +169,23 @@ export class SwarmOrchestrator {
 
           try {
             lease = await scheduler.acquire(signal);
+            // Refresh from the shared best after admission: another worker may
+            // have improved it while this worker waited for a lease. Ties also
+            // converge onto the shared checkpoint.
+            if (this.shareBest && this.config.shareBestPolicy === "always" && best.id !== current.id) {
+              const adopt = best.score !== undefined && (
+                current.score === undefined ||
+                !isImprovement(current.score, best.score, this.config.evaluator.lowerIsBetter)
+              );
+              if (adopt) {
+                current = best;
+                next = current;
+                record.candidateId = current.id;
+                record.scoreBefore = current.score;
+                manifest.workerCandidates![workerId] = current.id;
+                await save();
+              }
+            }
             const workspace = this.continuous
               ? persistentWorkspace
               : path.join(runDirectory, "workspaces", legId);

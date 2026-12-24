@@ -218,3 +218,32 @@ test("shareBestPolicy always pulls the global best before a worker's next leg", 
   assert.equal(workerOneRequests[1].candidate.id, workerTwoFirst.legId);
   assert.equal(workerOneRequests[1].candidate.score, 5);
 });
+
+test("shareBestPolicy always converges tied workers onto the shared best", async (t) => {
+  const runner = new ConcurrentRunner((workerId) => ({
+    value: (current, call) => workerId === "worker-2" && call === 1
+      ? 5
+      : workerId === "worker-1" && call === 1
+        ? 5
+        : current,
+    delayMs: (call) => workerId === "worker-2"
+      ? (call === 1 ? 5 : 100)
+      : workerId === "worker-1"
+        ? (call === 1 ? 50 : 100)
+        : 100,
+  }));
+  const { orchestrator } = await setup(t, runner, 4, {
+    maxParallelLegs: 2,
+    shareBestPolicy: "always",
+  });
+  await orchestrator.run();
+  const workerTwoFirst = runner.requests.find((request) =>
+    request.workerId === "worker-2" && request.candidate.score === 10,
+  );
+  const workerOneRequests = runner.requests.filter((request) => request.workerId === "worker-1");
+  assert.ok(workerTwoFirst);
+  assert.equal(workerOneRequests.length, 2);
+  assert.equal(workerOneRequests[0].candidate.score, 10);
+  assert.equal(workerOneRequests[1].candidate.id, workerTwoFirst.legId);
+  assert.equal(workerOneRequests[1].candidate.score, 5);
+});

@@ -16,8 +16,8 @@ export interface EvaluatorConfig {
   args: string[];
   timeoutMs: number;
   lowerIsBetter: boolean;
-  repeat: number;
-  aggregate: ScoreAggregate;
+  repeat?: number;
+  aggregate?: ScoreAggregate;
 }
 
 export interface WorkerVariant {
