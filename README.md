@@ -107,4 +107,4 @@ The public programmatic API is in `src/api.ts`.
 
 ## License
 
-This project is licensed under [MITNC-1.0](LICENSE), the custom “MIT + NO CLAUDE” license. It provides MIT-style permissions except for Anthropic, PBC and its affiliates as defined in the license. GitHub may display this custom source-available license as “Other”.
+This project is licensed under the [MIT + No Capture License (MITNC-1.1)](LICENSE) (`LicenseRef-MITNC-1.1`). `NC` means **No Capture** — not Creative Commons NonCommercial. Commercial use, forks, and resale are free for everyone who is not an Excluded Party as defined in the license. It is a custom source-available license, not OSI open source, so GitHub may display it as “Other”. The upstream license text lives at [the-shop/mitnc](https://github.com/the-shop/mitnc).
