@@ -1,6 +1,6 @@
 {
   "name": "pi-relay-swarm",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Pi Relay Swarm runs clean, short-lived Pi workers as relays. Each worker receives only allowlisted artifact files, verifies results with an evaluator, and can share the best verified checkpoint across a parallel swarm.",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
