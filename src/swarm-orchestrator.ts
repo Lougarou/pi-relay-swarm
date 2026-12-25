@@ -140,10 +140,12 @@ export class SwarmOrchestrator {
         return true;
       };
 
-      const runWorker = async (workerId: string) => {
+      const runWorker = async (workerId: string, workerIndex: number) => {
         let current = initial;
         let loadedCandidateId = initial.id;
         let legNumber = 0;
+        const variants = this.config.workerVariants;
+        const variant = variants.length > 0 ? variants[workerIndex % variants.length] : undefined;
         const persistentWorkspace = path.join(runDirectory, "workspaces", workerId);
         const persistentSessionDirectory = path.join(runDirectory, "sessions", workerId);
         while (!outcome && tryStartLeg()) {
@@ -152,6 +154,7 @@ export class SwarmOrchestrator {
           const record: LegRecord = {
             legId,
             workerId,
+            workerVariant: variant?.name,
             status: "running",
             candidateId: current.id,
             scoreBefore: current.score,
@@ -166,6 +169,23 @@ export class SwarmOrchestrator {
 
           try {
             lease = await scheduler.acquire(signal);
+            // Refresh from the shared best after admission: another worker may
+            // have improved it while this worker waited for a lease. Ties also
+            // converge onto the shared checkpoint.
+            if (this.shareBest && this.config.shareBestPolicy === "always" && best.id !== current.id) {
+              const adopt = best.score !== undefined && (
+                current.score === undefined ||
+                !isImprovement(current.score, best.score, this.config.evaluator.lowerIsBetter)
+              );
+              if (adopt) {
+                current = best;
+                next = current;
+                record.candidateId = current.id;
+                record.scoreBefore = current.score;
+                manifest.workerCandidates![workerId] = current.id;
+                await save();
+              }
+            }
             const workspace = this.continuous
               ? persistentWorkspace
               : path.join(runDirectory, "workspaces", legId);
@@ -191,7 +211,11 @@ export class SwarmOrchestrator {
               candidate: current,
               workspace,
               sessionDirectory,
-              prompt: buildLegPrompt(this.config, current, legNumber),
+              prompt: buildLegPrompt(this.config, current, legNumber, {
+                workerId,
+                variantName: variant?.name,
+                variantInstructions: variant?.instructions,
+              }),
               timeoutMs: this.config.legTimeoutMs,
               environment: scrubEnvironment(process.env, this.config.environmentAllowlist),
               onSessionReady: async (session) => {
@@ -277,7 +301,7 @@ export class SwarmOrchestrator {
       };
 
       await Promise.all(Array.from({ length: workerCount }, (_, index) =>
-        runWorker(`worker-${index + 1}`),
+        runWorker(`worker-${index + 1}`, index),
       ));
       return finish(outcome?.status ?? "completed", outcome?.reason ?? "max-total-legs");
     } catch (error) {

@@ -75,7 +75,12 @@ class ConcurrentRunner implements LegRunner {
   }
 }
 
-async function setup(t: test.TestContext, runner: LegRunner, maxTotalLegs: number) {
+async function setup(
+  t: test.TestContext,
+  runner: LegRunner,
+  maxTotalLegs: number,
+  overrides: Record<string, unknown> = {},
+) {
   const root = await tempDir(t);
   const source = path.join(root, "source");
   await fs.mkdir(source, { recursive: true });
@@ -85,6 +90,7 @@ async function setup(t: test.TestContext, runner: LegRunner, maxTotalLegs: numbe
     maxParallelLegs: 3,
     maxTotalLegs,
     targetScore: -1000,
+    ...overrides,
   };
   const config = parseRelayConfig(raw, root);
   const recorder = new MemoryRecorder();
@@ -169,3 +175,75 @@ async function exists(filePath: string): Promise<boolean> {
     return false;
   }
 }
+
+test("worker variants are appended to each worker's leg prompt", async (t) => {
+  const runner = new ConcurrentRunner(() => ({
+    value: (current) => current,
+    delayMs: () => 5,
+  }));
+  const { orchestrator } = await setup(t, runner, 2, {
+    maxParallelLegs: 2,
+    workerVariants: [
+      { name: "cold-cache", instructions: "Audit cold-cache population and reuse." },
+      { name: "server-startup", instructions: "Audit kcap local start and restart latency." },
+    ],
+  });
+  await orchestrator.run();
+  const workerOne = runner.requests.find((request) => request.workerId === "worker-1");
+  const workerTwo = runner.requests.find((request) => request.workerId === "worker-2");
+  assert.ok(workerOne && workerTwo);
+  assert.match(workerOne.prompt, /Worker variant: cold-cache/);
+  assert.match(workerOne.prompt, /Audit cold-cache population/);
+  assert.match(workerTwo.prompt, /Worker variant: server-startup/);
+  assert.match(workerTwo.prompt, /Audit kcap local start/);
+});
+
+test("shareBestPolicy always pulls the global best before a worker's next leg", async (t) => {
+  const runner = new ConcurrentRunner((workerId) => ({
+    value: (current, call) => workerId === "worker-2" && call === 1 ? 5 : workerId === "worker-1" && call === 1 ? current - 2 : current,
+    delayMs: (call) => workerId === "worker-2" ? (call === 1 ? 5 : 100) : workerId === "worker-1" ? (call === 1 ? 50 : 100) : 100,
+  }));
+  const { orchestrator } = await setup(t, runner, 4, {
+    maxParallelLegs: 2,
+    shareBestPolicy: "always",
+  });
+  await orchestrator.run();
+  const workerTwoFirst = runner.requests.find((request) =>
+    request.workerId === "worker-2" && request.candidate.score === 10,
+  );
+  const workerOneRequests = runner.requests.filter((request) => request.workerId === "worker-1");
+  assert.ok(workerTwoFirst);
+  assert.equal(workerOneRequests.length, 2);
+  assert.equal(workerOneRequests[0].candidate.score, 10);
+  assert.equal(workerOneRequests[1].candidate.id, workerTwoFirst.legId);
+  assert.equal(workerOneRequests[1].candidate.score, 5);
+});
+
+test("shareBestPolicy always converges tied workers onto the shared best", async (t) => {
+  const runner = new ConcurrentRunner((workerId) => ({
+    value: (current, call) => workerId === "worker-2" && call === 1
+      ? 5
+      : workerId === "worker-1" && call === 1
+        ? 5
+        : current,
+    delayMs: (call) => workerId === "worker-2"
+      ? (call === 1 ? 5 : 100)
+      : workerId === "worker-1"
+        ? (call === 1 ? 50 : 100)
+        : 100,
+  }));
+  const { orchestrator } = await setup(t, runner, 4, {
+    maxParallelLegs: 2,
+    shareBestPolicy: "always",
+  });
+  await orchestrator.run();
+  const workerTwoFirst = runner.requests.find((request) =>
+    request.workerId === "worker-2" && request.candidate.score === 10,
+  );
+  const workerOneRequests = runner.requests.filter((request) => request.workerId === "worker-1");
+  assert.ok(workerTwoFirst);
+  assert.equal(workerOneRequests.length, 2);
+  assert.equal(workerOneRequests[0].candidate.score, 10);
+  assert.equal(workerOneRequests[1].candidate.id, workerTwoFirst.legId);
+  assert.equal(workerOneRequests[1].candidate.score, 5);
+});
